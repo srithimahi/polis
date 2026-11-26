@@ -1,6 +1,6 @@
 from world.tile import Tile, Terrain
 from agents.agent import Agent
-from agents.actions import Action
+from agents.actions import Action, MOVEMENT_VECTORS
 
 class Environment:
     def __init__(self, width: int, height: int):
@@ -56,15 +56,48 @@ class Environment:
         return walkable_tiles
 
     def move_agent(self, agent: Agent, action: Action) -> bool:
-        dx, dy = action.value
+        if agent.health <= 0:
+            return False
+
+        if action not in MOVEMENT_VECTORS:
+            return False
+
+        dx, dy = MOVEMENT_VECTORS[action]
+
         new_x = agent.x + dx
         new_y = agent.y + dy
 
-        if agent.health > 0:
-            if self.is_walkable(new_x, new_y):
-                agent.x = new_x
-                agent.y = new_y
-                return True
+        if self.is_walkable(new_x, new_y):
+            agent.x = new_x
+            agent.y = new_y
+            return True
+
+        return False
+
+    def rest(self, agent: Agent) -> bool:
+        if agent.health <= 0:
+            return False
+
+        agent.energy = min(10.0, agent.energy + 0.5)
+
+        return True
+
+    def execute_action(self, agent: Agent, action: Action) -> bool:
+        if agent.health <= 0:
+            return False
+
+        if action in MOVEMENT_VECTORS:
+            return self.move_agent(agent, action)
+
+        elif action == Action.EAT:
+            return self.eat(agent)
+
+        elif action == Action.REST:
+            return self.rest(agent)
+
+        elif action == Action.IDLE:
+            return True
+
         return False
 
     def eat(self, agent: Agent) -> bool:
