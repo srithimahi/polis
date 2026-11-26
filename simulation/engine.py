@@ -25,5 +25,6 @@ class Simulation:
 
             observations = self.perception.observe(agent, self.world)
             action = self.policy.decide(agent, observations)
+            agent.current_action = action
 
-            self.world.execute_action(agent, action)
+            agent.last_action_success = self.world.execute_action(agent, action)

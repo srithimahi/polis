@@ -23,7 +23,11 @@ class UtilityPolicy:
 
     def choose_goal(self, agent):
         utilities = self.calculate_utilities(agent)
-        return max(utilities, key=utilities.get)
+        agent.utilities = utilities
+
+        goal = max(utilities, key=utilities.get)
+        agent.current_goal = goal
+        return goal
 
     def decide(self, agent, observations) -> Action:
         goal = self.choose_goal(agent)

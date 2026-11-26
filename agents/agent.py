@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from agents.actions import Action
 
 @dataclass
 class Agent:
@@ -13,6 +14,12 @@ class Agent:
 
     age: int = 0
     perception_radius: int = 3
+
+    current_goal: str = "idle"
+    current_action: Action = Action.IDLE
+
+    utilities: dict[str, float] = field(default_factory=dict)
+    last_action_success: bool = False
 
     def update(self):
         if self.health <= 0:

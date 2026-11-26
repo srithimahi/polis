@@ -20,7 +20,14 @@ class Renderer:
 
         pygame.init()
 
-        self.screen = pygame.display.set_mode((world.width * tile_size, world.height * tile_size))
+        self.font = pygame.font.SysFont("consolas", 16)
+        self.title_font = pygame.font.SysFont("consolas", 24, bold=True)
+
+        self.panel_width = 200
+        self.world_width = world.width * tile_size
+        self.world_height = world.height * tile_size
+
+        self.screen = pygame.display.set_mode((self.world_width + self.panel_width, self.world_height))
 
         pygame.display.set_caption("heylo")
 
@@ -28,6 +35,10 @@ class Renderer:
         self.simulation = Simulation(world)
         self.accumulator = 0.0
         self.tick_interval = 0.25
+
+        self.panel_width = 280
+        self.world_width = world.width * tile_size
+        self.world_height = world.height * tile_size
 
     def draw_tile(self, tile):
         color = TERRAIN_COLORS[tile.terrain]
@@ -74,6 +85,7 @@ class Renderer:
 
             self.draw_world()
             self.draw_agents()
+            self.draw_inspector()
 
             pygame.display.flip()
         pygame.quit()
@@ -126,5 +138,51 @@ class Renderer:
         center_y = tile.y * self.tile_size + self.tile_size // 2
 
         pygame.draw.circle(self.screen, (202, 101, 124), (center_x, center_y), self.tile_size // 7)
+
+    def draw_text(self, text, x, y, color=(220, 230, 220), font=None):
+        if font is None:
+            font = self.font
+
+        surface = font.render(str(text), True, color)
+        self.screen.blit(surface, (x, y))
+
+    def draw_inspector(self):
+        panel_x = self.world_width
+
+        pygame.draw.rect(self.screen, (41, 50, 44),
+            (panel_x, 0, self.panel_width, self.world_height))
+        x = panel_x + 15
+
+        self.draw_text("Agent Inspector", x, 15)
+
+        if not self.world.agents:
+            self.draw_text("No agent available", x, 50)
+            return
+
+        agent = self.world.agents[0]
+
+        self.draw_text(agent.name, x, 45, font=self.title_font)
+        self.draw_text(f"Agent #{agent.id:03d}", x, 80)
+        self.draw_text(f"Age: {agent.age} ticks", x, 105)
+        self.draw_text("Biological state", x, 145)
+
+        self.draw_text(f"Health: {agent.health:.2f}", x, 175)
+        self.draw_text(f"Energy: {agent.energy:.2f}", x, 200)
+        self.draw_text(f"Hunger: {agent.hunger:.2f}", x, 225)
+
+        self.draw_text("Cognition", x, 265)
+        self.draw_text(f"Goal: {agent.current_goal}", x, 295)
+        self.draw_text(f"Action: {agent.current_action.name}", x, 320)
+
+        self.draw_text("Utility scores", x, 365)
+
+        y = 395
+
+        for goal, score in agent.utilities.items():
+            self.draw_text(f"{goal}: {score:.2f}", x, y)
+            y += 25
+
+        self.draw_text(f"Tick: {self.simulation.tick_count}", x, self.world_height - 30)
+
 
         
