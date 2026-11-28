@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 from agents.actions import Action
+from agents.memory import SpatialMemory
+from agents.episodic_memory import EpisodicMemory
 
 @dataclass
 class Agent:
@@ -20,6 +22,16 @@ class Agent:
 
     utilities: dict[str, float] = field(default_factory=dict)
     last_action_success: bool = False
+
+    decision_source: str = "None"
+
+    world_width: int = 0
+    world_height: int = 0
+
+    memory: SpatialMemory = field(default_factory=SpatialMemory)
+    visible_tiles: set[tuple[int, int]] = field(default_factory=set)
+
+    episodic_memory: EpisodicMemory = field(default_factory=EpisodicMemory)
 
     def update(self):
         if self.health <= 0:

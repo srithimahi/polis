@@ -1,6 +1,7 @@
 from world.tile import Tile, Terrain
 from agents.agent import Agent
 from agents.actions import Action, MOVEMENT_VECTORS
+import random
 
 class Environment:
     def __init__(self, width: int, height: int):
@@ -55,7 +56,7 @@ class Environment:
 
         return walkable_tiles
 
-    def move_agent(self, agent: Agent, action: Action) -> bool:
+    def move_agent(self, agent, action: Action) -> bool:
         if agent.health <= 0:
             return False
 
@@ -67,12 +68,13 @@ class Environment:
         new_x = agent.x + dx
         new_y = agent.y + dy
 
-        if self.is_walkable(new_x, new_y):
-            agent.x = new_x
-            agent.y = new_y
-            return True
+        if not self.is_walkable(new_x, new_y):
+            return False
 
-        return False
+        agent.x = new_x
+        agent.y = new_y
+
+        return True
 
     def rest(self, agent: Agent) -> bool:
         if agent.health <= 0:
@@ -113,3 +115,15 @@ class Environment:
         agent.hunger = max(0.0, agent.hunger - 3.0)
 
         return True
+
+    def regenerate_resources(self):
+        for row in self.tiles:
+            for tile in row:
+                if tile.terrain != Terrain.GRASS:
+                    continue
+
+                if tile.food >= 3:
+                    continue
+
+                if random.random() < 0.001:
+                    tile.food += 1

@@ -1,6 +1,9 @@
 from world.environment import Environment
+from agents.actions import Action 
 from agents.cognition import UtilityPolicy
 from agents.perception import Perception
+from agents.experience import ExperienceEncoder
+from agents.episodic_memory import Episode
 
 class Simulation:
     def __init__(self, world: Environment):
@@ -10,12 +13,14 @@ class Simulation:
 
         self.policy = UtilityPolicy()
         self.perception = Perception()
+        self.experience_encoder = ExperienceEncoder()
 
     def tick(self):
         if self.paused:
             return
 
         self.tick_count += 1
+        self.world.regenerate_resources()
 
         for agent in self.world.agents:
             agent.update()
@@ -23,8 +28,36 @@ class Simulation:
             if agent.health <= 0:
                 continue
 
+            agent.world_width = self.world.width
+            agent.world_height = self.world.height
+
             observations = self.perception.observe(agent, self.world)
+
+            agent.visible_tiles = {
+                (tile.x, tile.y) for tile in observations
+            }
+
+            agent.memory.remember(observations, self.tick_count)
+            previous_goal = agent.current_goal
             action = self.policy.decide(agent, observations)
+
+            if previous_goal != agent.current_goal:
+                agent.episodic_memory.record(Episode(
+                    tick=self.tick_count,
+                    event="goal_changed",
+                    description=(
+                        f"{agent.name} changed its goal "
+                        f"from {previous_goal} "
+                        f"to {agent.current_goal}."
+                    ),
+                    location=(agent.x, agent.y),
+                    importance=0.4
+                ))
+
             agent.current_action = action
 
             agent.last_action_success = self.world.execute_action(agent, action)
+            self.experience_encoder.encode(agent, action, agent.last_action_success, self.tick_count)
+            if action == Action.EAT and agent.last_action_success:
+                print(agent.episodic_memory.recent(1)[0].description)
+
