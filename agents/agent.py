@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from agents.actions import Action
 from agents.memory import SpatialMemory
 from agents.episodic_memory import EpisodicMemory
+from agents.reflection import (Reflection, ReflectionEngine)
 
 @dataclass
 class Agent:
@@ -32,6 +33,11 @@ class Agent:
     visible_tiles: set[tuple[int, int]] = field(default_factory=set)
 
     episodic_memory: EpisodicMemory = field(default_factory=EpisodicMemory)
+
+    reflection_engine: ReflectionEngine = field(default_factory=ReflectionEngine)
+    last_reflection: Reflection | None = None
+    reflection_interval: int = 50
+    last_reflection_tick: int = -1
 
     def update(self):
         if self.health <= 0:

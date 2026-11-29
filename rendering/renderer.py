@@ -45,6 +45,8 @@ class Renderer:
 
         self.journal_enabled = False
 
+        self.reflection_enabled = False
+
     def draw_tile(self, tile):
         color = TERRAIN_COLORS[tile.terrain]
 
@@ -94,11 +96,17 @@ class Renderer:
                     if event.key == pygame.K_j:
                         self.journal_enabled = not self.journal_enabled
 
+                    if event.key == pygame.K_m:
+                        self.reflection_enabled = not self.reflection_enabled
+                        if self.reflection_enabled:
+                            self.journal_enabled = False
+
             self.draw_world()
             self.draw_fog()
             self.draw_agents()
             self.draw_inspector()
             self.draw_journal()
+            self.draw_reflection()
 
             pygame.display.flip()
         pygame.quit()
@@ -301,7 +309,7 @@ class Renderer:
             if y + card_height > panel_y + panel_height - 15:
                 break
 
-            pygame.draw_rect(self.screen, (55, 68, 59), (x, y, panel_width - 40, card_height), border_radius=6)
+            pygame.draw.rect(self.screen, (55, 68, 59), (x, y, panel_width - 40, card_height), border_radius=6)
             self.draw_text(f"Tick {episode.tick} | {episode.event.upper()}", x + 10, y+ 10)
 
             text_y = y + 35
@@ -311,4 +319,172 @@ class Renderer:
                 text_y += 20
 
             self.draw_text(f"Importance: {episode.importance:.2f}", x + 10, text_y + 5)
+            y += card_height + 10
+
+    def draw_score_bar(self, label, value, x, y, width=180, color=(160, 132, 191)):
+        value = max(0.0, min(1.0, value))
+
+        self.draw_text(label, x, y)
+
+        bar_x = x + 110
+        bar_y = y + 5
+
+        pygame.draw.rect(
+            self.screen,
+            (75, 88, 79),
+            (bar_x, bar_y, width, 10),
+            border_radius=4
+        )
+
+        fill_width = int(width * value)
+
+        if fill_width > 0:
+            pygame.draw.rect(
+                self.screen,
+                color,
+                (bar_x, bar_y, fill_width, 10),
+                border_radius=4
+            )
+
+        self.draw_text(
+            f"{value:.3f}",
+            bar_x + width + 10,
+            y
+        )
+
+    def draw_reflection(self):
+        if not self.reflection_enabled:
+            return
+        if not self.world.agents:
+            return
+
+        agent = self.world.agents[0]
+
+        panel_x = 30
+        panel_y = 20
+
+        panel_width = self.world_width - 60
+        panel_height = self.world_height - 40
+
+        pygame.draw.rect(
+            self.screen,
+            (41, 50, 44),
+            (panel_x, panel_y, panel_width, panel_height),
+            border_radius=10
+        )
+
+        x = panel_x + 20
+        y = panel_y + 15
+
+        self.draw_text(
+            f"how my baby {agent.name} thinks",
+            x, y, font=self.title_font
+        )
+
+        y += 35
+
+        self.draw_text("[M] Close Context", x, y)
+
+        y += 25
+
+        reflection = agent.last_reflection
+
+        if reflection is None:
+            self.draw_text("No reflections yet", x, y)
+
+            return
+
+        self.draw_text(
+            f"Reflection tick: {reflection.tick}", x, y
+        )
+
+        y += 25
+
+        self.draw_text(
+            f"Goal: {reflection.goal}", x, y
+        )
+
+        y += 25
+
+        self.draw_text("Retrieval guery: ", x, y)
+
+        y += 20
+
+        query_lines = self.wrap_text(reflection.query, panel_width - 40)
+
+        for line in query_lines:
+            self.draw_text(line, x, y)
+            y += 20
+
+        y += 10
+
+        if not reflection.memories:
+            self.draw_text("No memories retrieved", x, y)
+            return
+
+        for result in reflection.memories:
+            description_lines = self.wrap_text(result.episode.description, panel_width-65)
+            card_height = (125 + len(description_lines) * 20)
+
+            if(y + card_height > panel_y + panel_height - 10):
+                break
+
+            pygame.draw.rect(
+                self.screen,
+                (55, 68, 59),
+                (
+                    x,
+                    y,
+                    panel_width - 40,
+                    card_height
+                ),
+                border_radius=6
+            )
+
+            card_x = x + 10
+            card_y = y + 10
+
+            self.draw_text(
+                f"Memory #{result.rank} |"
+                f"Score: {result.scores.total:.3f}",
+                card_x, card_y
+            )
+
+            card_y += 25
+
+            for line in description_lines:
+                self.draw_text(line, card_x, card_y)
+                card_y += 20
+
+            self.draw_text(f"Tick: {result.episode.tick}", card_x, card_y)
+            card_y += 20
+
+            self.draw_score_bar(
+                "Recency",
+                result.scores.recency,
+                card_x, 
+                card_y,
+                color=(131, 170, 117)
+            )
+
+            card_y += 20
+
+            self.draw_score_bar(
+                "Importance",
+                result.scores.importance,
+                card_x,
+                card_y,
+                color=(212, 173, 114)
+            )
+
+            card_y += 20
+
+            self.draw_score_bar(
+                "Relevance",
+                result.scores.relevance,
+                card_x,
+                card_y,
+                color=(160, 132, 191)
+            )
+
             y += card_height + 10

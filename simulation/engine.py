@@ -61,3 +61,31 @@ class Simulation:
             if action == Action.EAT and agent.last_action_success:
                 print(agent.episodic_memory.recent(1)[0].description)
 
+            should_reflect = (
+                agent.last_reflection is None
+                or previous_goal != agent.current_goal
+                or (
+                    self.tick_count - agent.last_reflection_tick >= agent.reflection_interval
+                )
+            )
+
+            if should_reflect:
+                agent.last_reflection = (
+                    agent.reflection_engine.reflect(agent, self.tick_count)
+                )
+
+                agent.last_reflection_tick = self.tick_count
+
+                print(agent.last_reflection.summary)
+
+                print("Query:", agent.last_reflection.query)
+
+                for result in agent.last_reflection.memories:
+                    print(
+                        f"[{result.rank}]"
+                        f"Score: {result.scores.total:.3f}"
+                        f"{result.episode.description}"
+                    )
+
+                print("-----------------\n")
+
