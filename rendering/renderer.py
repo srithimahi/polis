@@ -47,6 +47,11 @@ class Renderer:
 
         self.reflection_enabled = False
 
+        self.search_enabled = False
+        self.search_query = ""
+        self.search_results = []
+        self.search_submitted_query = ""
+
     def draw_tile(self, tile):
         color = TERRAIN_COLORS[tile.terrain]
 
@@ -83,6 +88,29 @@ class Renderer:
                     running = False
 
                 elif event.type == pygame.KEYDOWN:
+                    if self.search_enabled:
+                        if event.key == pygame.K_ESCAPE:
+                            self.search_enabled = False
+
+                        elif event.key == pygame.K_BACKSPACE:
+                            self.search_query = self.search_query[:-1]
+
+                        elif event.key == pygame.K_RETURN:
+                            self.search_memories()
+
+                        elif event.unicode.isprintable():
+                            if len(self.search_query) < 160:
+                                self.search_query += event.unicode
+
+                        continue
+
+                    if event.key == pygame.K_k:
+                        self.search_enabled = True
+                        self.journal_enabled = False
+                        self.reflection_enabled = False
+
+                        continue
+                        
                     if event.type == pygame.K_r:
                         seed = random.randint(1, 1000000)
                         generator = TerrainGenerator(seed=seed)
@@ -107,6 +135,7 @@ class Renderer:
             self.draw_inspector()
             self.draw_journal()
             self.draw_reflection()
+            self.draw_memory_search()
 
             pygame.display.flip()
         pygame.quit()
@@ -487,4 +516,145 @@ class Renderer:
                 color=(160, 132, 191)
             )
 
+            y += card_height + 10
+
+    def search_memories(self):
+        if not self.world.agents:
+            return
+
+        query = self.search_query.strip()
+
+        if not query:
+            self.search_results = []
+            self.search_submitted_query = ""
+            return
+
+        agent = self.world.agents[0]
+
+        engine = agent.reflection_engine
+        engine.update_index(agent)
+
+        self.search_results = engine.retriever.retrieve(query=query, current_tick=self.simulation.tick_count, top_k=5)
+        self.search_submitted_query = query
+
+
+    def draw_memory_search(self):
+        if not self.search_enabled:
+            return
+
+        if not self.world.agents:
+            return
+
+        panel_x = 30
+        panel_y = 20
+
+        panel_width = self.world_width - 60
+        panel_height = self.world_height - 40
+
+        pygame.draw.rect(
+            self.screen,
+            (41, 50, 44),
+            (panel_x, panel_y, panel_width, panel_height),
+            border_radius=10
+        )
+
+        x = panel_x + 20
+        y = panel_y + 15
+
+        self.draw_text(
+            "Search my baby's brain",
+            x, y, font=self.title_font
+        )
+
+        y += 35
+
+        self.draw_text(
+            "[ENTER] search | [ESC] close",
+            x, y
+        )
+
+        y += 30
+
+        input_width = panel_width - 40
+
+        pygame.draw.rect(
+            self.screen,
+            (55, 68, 59),
+            (x, y, input_width, 40),
+            border_radius=6
+        )
+
+        displayed_query = self.search_query + "|"
+
+        while(self.font.size(displayed_query)[0] > input_width - 20):
+            displayed_query = displayed_query[1:]
+
+        self.draw_text(
+            displayed_query,
+            x + 10,
+            y + 10,
+        )
+
+        y += 55
+
+        if not self.search_submitted_query:
+            self.draw_text(
+                "Type a question about Pluto's experiences",
+                x,
+                y
+            )
+
+            return
+
+        query_lines = self.wrap_text(f"Query: {self.search_submitted_query}", panel_width-40)
+
+        for line in query_lines:
+            self.draw_text(line, x, y)
+            y += 20
+
+        y += 10
+
+        if not self.search_results:
+            self.draw_text("No stored memories retrieved", x, y)
+            return
+
+        for result in self.search_results:
+            lines = self.wrap_text(result.episode.description, panel_width-65)
+            card_height = 115 + len(lines) * 20
+
+            if(y + card_height > panel_y + panel_height - 15):
+                break
+
+            pygame.draw.rect(
+                self.screen,
+                (55, 68, 59),
+                (x, y, panel_width-40, card_height),
+                border_radius=6
+            )
+
+            card_x = x + 10
+            card_y = y + 10
+
+            self.draw_text(
+                f"#{result.rank} | "
+                f"Tick: {result.episode.tick} | "
+                f"Score: {result.scores.total:.3f}",
+                card_x,
+                card_y
+            )
+
+            card_y += 25
+
+            for line in lines:
+                self.draw_text(line, card_x, card_y)
+                card_y += 20
+
+            if hasattr(result, "neural_similarity"):
+                self.draw_score_bar("Lexical", result.lexical_similarity, card_x, card_y, color=(131, 170, 117))
+                card_y += 25
+
+                self.draw_score_bar("Neural", result.neural_similarity, card_x, card_y, color=(160, 132, 191))
+                card_y += 25
+
+            self.draw_score_bar("Relevance", result.scores.relevance, card_x, card_y, color=(212, 173, 114))
             y += card_height + 10

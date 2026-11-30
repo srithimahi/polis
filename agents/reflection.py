@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from intelligence.retrieval import (MemoryRetriever, RetrievalResult)
+from intelligence.hybrid_retrieval import (HybridMemoryRetriever)
 
 @dataclass
 class Reflection:
@@ -12,30 +13,18 @@ class Reflection:
 
 class ReflectionEngine:
     def __init__(self):
-        self.retriever = MemoryRetriever()
+        self.retriever = HybridMemoryRetriever(neural_weight=0.7)
         self.indexed_memory_count = -1
 
     def generate_query(self, agent) -> str:
         goal = agent.current_goal
-
         if goal == "search_food":
-            return("food hunger hungry eat ate "
-                "found discovered food location"
-            )
-
+            return("Previous experiences finding food, " "eating and satisfying hunger")
         if goal == "rest":
-            return("rest energy tired recovered " "exhaustion")
-
+            return("Previous experiences recovering energy " "and dealing with exhaustion")
         if goal == "explore":
-            return(
-                "explore discovered territory "
-                "location navigation movement"
-            )
-
-        return (
-            "experience action goal "
-            "success failed"
-        )
+            return("Previous experiences discovering unfamiliar " "territory and navigating the environment")
+        return("Significant previous experiences and " "the outcomes of past actions")
 
     def update_index(self, agent):
         memory_count = agent.episodic_memory.count()
